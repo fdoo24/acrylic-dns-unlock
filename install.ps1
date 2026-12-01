@@ -89,8 +89,9 @@ $svc = Get-Service -Name 'AcrylicDNSProxySvc' -ErrorAction SilentlyContinue
 if ($svc) {
   Write-Host 'Existing Acrylic service found, stopping...'
   Stop-Service AcrylicDNSProxySvc -Force -ErrorAction SilentlyContinue
-  Start-Sleep -Seconds 1
 }
+Get-Process AcrylicService, AcrylicUI -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
 
 # --- extract ----------------------------------------------------------------
 Expand-Archive -Path $zipPath -DestinationPath $InstallDir -Force
