@@ -159,10 +159,12 @@ Write-Utf8NoBom $hostsPath (($header + $rules) -join "`r`n")
 Write-Host "Hosts rules written: $($rules.Count)"
 
 # --- install + start service ------------------------------------------------
-Push-Location $InstallDir
-& $ui InstallAcrylicService | Out-Null
-& $ui StartAcrylicService | Out-Null
-Pop-Location
+$svcExe = Join-Path $InstallDir 'AcrylicService.exe'
+$svc = Get-Service -Name 'AcrylicDNSProxySvc' -ErrorAction SilentlyContinue
+if (-not $svc) {
+  New-Service -Name 'AcrylicDNSProxySvc' -BinaryPathName "`"$svcExe`"" -DisplayName 'Acrylic DNS Proxy' -StartupType Automatic | Out-Null
+}
+Start-Service -Name 'AcrylicDNSProxySvc'
 Start-Sleep -Seconds 2
 $svc = Get-Service -Name 'AcrylicDNSProxySvc' -ErrorAction SilentlyContinue
 if (-not $svc -or $svc.Status -ne 'Running') {
