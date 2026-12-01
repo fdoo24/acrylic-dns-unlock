@@ -24,8 +24,10 @@ function Test-Admin {
 }
 
 function Get-ScriptPath([string]$name) {
-  $local = Join-Path $ScriptDir "$name.ps1"
-  if (Test-Path $local) { return $local }
+  if ($ScriptDir) {
+    $local = Join-Path $ScriptDir "$name.ps1"
+    if (Test-Path $local) { return $local }
+  }
   # download to temp if running remotely
   $tmp = Join-Path $env:TEMP "acrylic-dns-unlock-$name.ps1"
   Invoke-WebRequest -UseBasicParsing "$RepoBase/$name.ps1" -OutFile $tmp

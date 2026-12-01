@@ -63,8 +63,10 @@ function Elevate-Self([string[]]$extraArgs) {
 
 function Get-DiagnoseScriptPath {
   # Prefer local clone; fall back to temp download
-  $local = Join-Path $ScriptDir 'diagnose.ps1'
-  if (Test-Path $local) { return $local }
+  if ($ScriptDir) {
+    $local = Join-Path $ScriptDir 'diagnose.ps1'
+    if (Test-Path $local) { return $local }
+  }
   $tmp = Join-Path $env:TEMP 'acrylic-dns-unlock-diagnose.ps1'
   if (-not (Test-Path $tmp)) {
     Invoke-WebRequest -UseBasicParsing "$RepoBase/diagnose.ps1" -OutFile $tmp

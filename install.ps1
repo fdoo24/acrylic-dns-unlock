@@ -71,17 +71,17 @@ function Write-Utf8NoBom([string]$Path, [string]$Text) {
 Write-Host '=== Acrylic DNS-redirect install ===' -ForegroundColor Cyan
 
 # --- acquire assets (local clone or download) -------------------------------
-$zipLocal = Join-Path $PSScriptRoot 'vendor\Acrylic-Portable.zip'
-$domLocal = Join-Path $PSScriptRoot 'domains.txt'
+$zipLocal = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'vendor\Acrylic-Portable.zip' } else { '' }
+$domLocal = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'domains.txt' } else { '' }
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $zipPath = Join-Path $InstallDir 'Acrylic-Portable.zip'
 $domPath = Join-Path $InstallDir 'domains.txt'
-if (Test-Path $zipLocal) { Copy-Item $zipLocal $zipPath -Force }
+if ($zipLocal -and (Test-Path $zipLocal)) { Copy-Item $zipLocal $zipPath -Force }
 else {
   Write-Host "Downloading Acrylic from $RepoBase ..."
   Invoke-WebRequest -UseBasicParsing "$RepoBase/vendor/Acrylic-Portable.zip" -OutFile $zipPath
 }
-if (Test-Path $domLocal) { Copy-Item $domLocal $domPath -Force }
+if ($domLocal -and (Test-Path $domLocal)) { Copy-Item $domLocal $domPath -Force }
 else { Invoke-WebRequest -UseBasicParsing "$RepoBase/domains.txt" -OutFile $domPath }
 
 # --- stop existing service so files can be overwritten ----------------------
@@ -217,8 +217,8 @@ Write-Host "Change exit : run update-ip.ps1 -NewIP <ip>"
 # --- auto-switch task registration (if requested) ---------------------------
 if ($EnableAutoSwitch) {
   Write-Host ''
-  $autoSwitchScript = Join-Path $PSScriptRoot 'autoswitch.ps1'
-  if (Test-Path $autoSwitchScript) {
+  $autoSwitchScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'autoswitch.ps1' } else { '' }
+  if ($autoSwitchScript -and (Test-Path $autoSwitchScript)) {
     & $autoSwitchScript -Enable -InstallDir $InstallDir -ScriptDir $PSScriptRoot
   } else {
     $tmpAs = Join-Path $env:TEMP 'acrylic-dns-unlock-autoswitch.ps1'
