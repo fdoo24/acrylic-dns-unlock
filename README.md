@@ -46,12 +46,6 @@ cd acrylic-dns-unlock
 .\install.ps1
 ```
 
-To enable background auto-switching right from the start:
-
-```powershell
-.\install.ps1 -EnableAutoSwitch
-```
-
 The installer:
 1. Downloads Acrylic + `domains.txt` (or uses the local clone's copies).
 2. Auto-detects the active adapter and its current DNS → uses it as upstream.
@@ -61,12 +55,12 @@ The installer:
 6. Installs + starts the `AcrylicDNSProxySvc` service (Automatic).
 7. Points active physical network adapters (Ethernet + Wi-Fi) at `127.0.0.1` / `::1`, flushes cache.
 8. Verifies resolution via both Acrylic and system-wide resolver.
-9. (Optional) Registers the Auto-Switch Task Scheduler task if `-EnableAutoSwitch` is specified.
+9. Registers the **Auto-Switch** Task Scheduler task by default (pass `-NoAutoSwitch` to skip).
 
 ### Options
 
 ```powershell
-.\install.ps1 -ExitIP 1.2.3.4 -UpstreamDNS 192.168.1.1 -InstallDir D:\AcrylicDNS -EnableAutoSwitch
+.\install.ps1 -ExitIP 1.2.3.4 -UpstreamDNS 192.168.1.1 -InstallDir D:\AcrylicDNS
 ```
 
 | Param | Default | Meaning |
@@ -75,7 +69,7 @@ The installer:
 | `-UpstreamDNS` | auto | DNS for all non-rewritten queries (router/ISP). |
 | `-InstallDir` | `%LOCALAPPDATA%\AcrylicDNS` | Install location. |
 | `-TestDomain` | `gemini.google.com` | Domain used for the post-install check. |
-| `-EnableAutoSwitch` | `$false` | Automatically configure Task Scheduler to heal DNS on network changes. |
+| `-NoAutoSwitch` | `$false` | Skip registering the automatic network-change repair task. |
 
 ---
 

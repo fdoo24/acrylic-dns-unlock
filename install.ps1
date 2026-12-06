@@ -22,16 +22,16 @@
 .PARAMETER RepoBase
   Raw GitHub base used to download assets when not running from a local clone.
 
-.PARAMETER EnableAutoSwitch
-  After install, register a Task Scheduler task that auto-runs diagnose.ps1 -Fix
-  whenever Windows connects to any network. Fixes DNS on adapter changes automatically.
+.PARAMETER NoAutoSwitch
+  Skip registering the background Auto-Switch task. By default, Auto-Switch is
+  enabled automatically so switching networks never breaks DNS.
 
 .EXAMPLE
   .\install.ps1
 .EXAMPLE
   .\install.ps1 -ExitIP 1.2.3.4 -UpstreamDNS 192.168.1.1
 .EXAMPLE
-  .\install.ps1 -EnableAutoSwitch
+  .\install.ps1 -NoAutoSwitch
 #>
 param(
   [string]$ExitIP = '179.254.143.17',
@@ -39,7 +39,8 @@ param(
   [string]$InstallDir = "$env:LOCALAPPDATA\AcrylicDNS",
   [string]$RepoBase = 'https://raw.githubusercontent.com/fdoo24/acrylic-dns-unlock/main',
   [string]$TestDomain = 'gemini.google.com',
-  [switch]$EnableAutoSwitch
+  [switch]$EnableAutoSwitch,
+  [switch]$NoAutoSwitch
 )
 $ErrorActionPreference = 'Stop'
 
@@ -58,7 +59,7 @@ if (-not (Test-Admin)) {
          '-ExitIP', $ExitIP, '-InstallDir', $InstallDir, '-RepoBase', $RepoBase,
          '-TestDomain', $TestDomain)
   if ($UpstreamDNS) { $a += @('-UpstreamDNS', $UpstreamDNS) }
-  if ($EnableAutoSwitch) { $a += '-EnableAutoSwitch' }
+  if ($NoAutoSwitch) { $a += '-NoAutoSwitch' }
   Write-Host 'Requesting elevation (UAC)... continuation in the new window.'
   Start-Process powershell -Verb RunAs -ArgumentList $a
   return
@@ -217,13 +218,15 @@ Write-Host "Diagnose    : run diagnose.ps1 (or diagnose.ps1 -Fix) if anything st
 Write-Host "Recovery    : run restore-dns.ps1 (returns DNS to DHCP/router) if anything breaks."
 Write-Host "Change exit : run update-ip.ps1 -NewIP <ip>"
 
-# --- auto-switch task registration (if requested) ---------------------------
-if ($EnableAutoSwitch) {
+# --- auto-switch task registration (enabled by default) ---------------------
+if (-not $NoAutoSwitch) {
   Write-Host ''
   $autoSwitchScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'autoswitch.ps1' } else { '' }
   if ($autoSwitchScript -and (Test-Path $autoSwitchScript)) {
     & $autoSwitchScript -Enable -InstallDir $InstallDir -ScriptDir $PSScriptRoot
   } else {
+    $diagDest = Join-Path $InstallDir 'diagnose.ps1'
+    Invoke-WebRequest -UseBasicParsing "$RepoBase/diagnose.ps1" -OutFile $diagDest
     $tmpAs = Join-Path $env:TEMP 'acrylic-dns-unlock-autoswitch.ps1'
     Invoke-WebRequest -UseBasicParsing "$RepoBase/autoswitch.ps1" -OutFile $tmpAs
     & $tmpAs -Enable -InstallDir $InstallDir -ScriptDir $InstallDir
