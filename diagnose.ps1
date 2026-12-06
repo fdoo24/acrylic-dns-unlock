@@ -144,10 +144,17 @@ $upstreamOk = $false
 if ($iniExists) {
   $primaryLine = Get-Content $iniPath | Select-String '^PrimaryServerAddress='
   if ($primaryLine) { $primaryDNS = ($primaryLine -replace '^PrimaryServerAddress=', '').Trim() }
-  # test reachability
+  # Reachability: a real DNS answer is the honest test. ICMP is frequently filtered by
+  # carriers, so a failed ping alone must not mark a working resolver as dead.
   if ($primaryDNS) {
-    $ping = Test-Connection -ComputerName $primaryDNS -Count 1 -Quiet -ErrorAction SilentlyContinue
-    $upstreamOk = $ping
+    try {
+      $probe = Resolve-DnsName -Name 'ya.ru' -Server $primaryDNS -Type A -QuickTimeout -ErrorAction Stop |
+               Where-Object { $_.IPAddress } | Select-Object -First 1
+      if ($probe) { $upstreamOk = $true }
+    } catch {}
+    if (-not $upstreamOk) {
+      $upstreamOk = Test-Connection -ComputerName $primaryDNS -Count 1 -Quiet -ErrorAction SilentlyContinue
+    }
   }
 }
 Show-Result 'Config file exists' $iniExists $iniPath 'Run install.ps1 first!'

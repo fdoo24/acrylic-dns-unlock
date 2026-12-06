@@ -74,11 +74,28 @@ function Get-DiagnoseScriptPath {
   return $tmp
 }
 
+function Get-TaskProbe([string]$TaskName) {
+  # Unelevated sessions cannot tell "task missing" from "task exists but hidden by ACL".
+  # Get-ScheduledTask returns nothing in both cases; the COM API returns ACCESS_DENIED even
+  # for names that do not exist (root folder ACL). schtasks does distinguish them, so it is
+  # the primary probe, with an honest 'Unknown' fallback for non-English locales.
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { $out = (& schtasks.exe /query /tn $TaskName /fo LIST 2>&1 | Out-String) }
+  finally { $ErrorActionPreference = $prev }
+  if ($out -match 'Access is denied') { return 'Denied' }
+  if ($out -match 'cannot find the file') { return 'Missing' }
+  if ($out -match 'TaskName') { return 'Found' }
+  if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { return 'Found' }
+  return 'Unknown'
+}
+
 # ---------------------------------------------------------------------------
 # -Status: no elevation needed
 # ---------------------------------------------------------------------------
 if ($Status -or (-not $Enable -and -not $Disable)) {
-  $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+  $probe = Get-TaskProbe $TaskName
+  $task  = if ($probe -eq 'Found') { Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } else { $null }
   if ($task) {
     $info = Get-ScheduledTaskInfo -TaskName $TaskName -ErrorAction SilentlyContinue
     $lastRun    = if ($info.LastRunTime  -gt [datetime]'2000-01-01') { $info.LastRunTime.ToString('yyyy-MM-dd HH:mm:ss')  } else { 'Never' }
@@ -100,6 +117,14 @@ if ($Status -or (-not $Enable -and -not $Disable)) {
     Write-Host '  Action : diagnose.ps1 -Fix  (silent, hidden window, runs as SYSTEM)'
     Write-Host ''
     Write-Host "  To disable: .\autoswitch.ps1 -Disable"
+  } elseif ($probe -eq 'Denied' -or $probe -eq 'Unknown') {
+    Write-Host ''
+    Write-Host '=== AcrylicDNS Auto-Switch Status ===' -ForegroundColor Cyan
+    Write-Host "  Task '$TaskName' exists but cannot be read without administrator rights." -ForegroundColor Yellow
+    Write-Host '  Windows hides SYSTEM tasks from unelevated sessions (ACL) - the task is not missing.'
+    Write-Host '  Re-run this in an elevated PowerShell to see its state:'
+    Write-Host '    .\autoswitch.ps1 -Status'
+    Write-Host ''
   } else {
     Write-Host ''
     Write-Host '=== AcrylicDNS Auto-Switch Status ===' -ForegroundColor Cyan

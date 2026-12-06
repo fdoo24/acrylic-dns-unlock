@@ -56,8 +56,11 @@ if (-not (Test-Admin)) {
   if ($PSCommandPath) { Copy-Item $PSCommandPath $tmp -Force }
   else { Invoke-WebRequest -UseBasicParsing "$RepoBase/install.ps1" -OutFile $tmp }
   $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $tmp,
-         '-ExitIP', $ExitIP, '-InstallDir', $InstallDir, '-RepoBase', $RepoBase,
+         '-InstallDir', $InstallDir, '-RepoBase', $RepoBase,
          '-TestDomain', $TestDomain)
+  # Forward -ExitIP only when the caller set it explicitly. Otherwise the per-line IPs
+  # from domains.txt must survive elevation (see hosts generation below).
+  if ($PSBoundParameters.ContainsKey('ExitIP')) { $a += @('-ExitIP', $ExitIP) }
   if ($UpstreamDNS) { $a += @('-UpstreamDNS', $UpstreamDNS) }
   if ($NoAutoSwitch) { $a += '-NoAutoSwitch' }
   Write-Host 'Requesting elevation (UAC)... continuation in the new window.'
@@ -221,12 +224,21 @@ Write-Host "Change exit : run update-ip.ps1 -NewIP <ip>"
 # --- auto-switch task registration (enabled by default) ---------------------
 if (-not $NoAutoSwitch) {
   Write-Host ''
+  # diagnose.ps1 must live in InstallDir: the scheduled task runs it from there, so the
+  # task keeps working even if this clone/download folder is later moved or deleted.
+  $diagDest = Join-Path $InstallDir 'diagnose.ps1'
+  $diagSrc  = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'diagnose.ps1' } else { '' }
+  if ($diagSrc -and (Test-Path $diagSrc)) {
+    Copy-Item $diagSrc $diagDest -Force
+  } else {
+    Invoke-WebRequest -UseBasicParsing "$RepoBase/diagnose.ps1" -OutFile $diagDest
+  }
+  Write-Host "diagnose.ps1 persisted to $diagDest"
+
   $autoSwitchScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot 'autoswitch.ps1' } else { '' }
   if ($autoSwitchScript -and (Test-Path $autoSwitchScript)) {
-    & $autoSwitchScript -Enable -InstallDir $InstallDir -ScriptDir $PSScriptRoot
+    & $autoSwitchScript -Enable -InstallDir $InstallDir -ScriptDir $InstallDir
   } else {
-    $diagDest = Join-Path $InstallDir 'diagnose.ps1'
-    Invoke-WebRequest -UseBasicParsing "$RepoBase/diagnose.ps1" -OutFile $diagDest
     $tmpAs = Join-Path $env:TEMP 'acrylic-dns-unlock-autoswitch.ps1'
     Invoke-WebRequest -UseBasicParsing "$RepoBase/autoswitch.ps1" -OutFile $tmpAs
     & $tmpAs -Enable -InstallDir $InstallDir -ScriptDir $InstallDir

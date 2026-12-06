@@ -46,14 +46,14 @@ if (Test-Path $backupPath) {
     $done = $true
   } catch { Write-Host "Backup unreadable, falling back to scan: $_" }
 }
-if (-not $done) {
-  Get-DnsClientServerAddress -AddressFamily IPv4 |
-    Where-Object { $_.ServerAddresses -contains '127.0.0.1' } |
-    ForEach-Object {
-      Write-Host "Resetting ifIndex $($_.InterfaceIndex) ($($_.InterfaceAlias))"
-      Set-DnsClientServerAddress -InterfaceIndex $_.InterfaceIndex -ResetServerAddresses
-    }
-}
+# Always sweep every adapter: install.ps1 points all physical adapters at Acrylic, while
+# the backup only remembers the single adapter that was active at install time.
+Get-DnsClientServerAddress -AddressFamily IPv4 |
+  Where-Object { $_.ServerAddresses -contains '127.0.0.1' } |
+  ForEach-Object {
+    Write-Host "Resetting ifIndex $($_.InterfaceIndex) ($($_.InterfaceAlias))"
+    Set-DnsClientServerAddress -InterfaceIndex $_.InterfaceIndex -ResetServerAddresses
+  }
 ipconfig /flushdns | Out-Null
 Write-Host 'DNS restored to DHCP/router. Acrylic service left installed.' -ForegroundColor Green
 Get-DnsClientServerAddress -AddressFamily IPv4 |

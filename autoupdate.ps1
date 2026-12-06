@@ -54,11 +54,28 @@ function Elevate-Self([string[]]$extraArgs) {
   Start-Process powershell -Verb RunAs -ArgumentList $a -Wait
 }
 
+function Get-TaskProbe([string]$TaskName) {
+  # Unelevated sessions cannot tell "task missing" from "task exists but hidden by ACL".
+  # Get-ScheduledTask returns nothing in both cases; the COM API returns ACCESS_DENIED even
+  # for names that do not exist (root folder ACL). schtasks does distinguish them, so it is
+  # the primary probe, with an honest 'Unknown' fallback for non-English locales.
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { $out = (& schtasks.exe /query /tn $TaskName /fo LIST 2>&1 | Out-String) }
+  finally { $ErrorActionPreference = $prev }
+  if ($out -match 'Access is denied') { return 'Denied' }
+  if ($out -match 'cannot find the file') { return 'Missing' }
+  if ($out -match 'TaskName') { return 'Found' }
+  if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { return 'Found' }
+  return 'Unknown'
+}
+
 # ---------------------------------------------------------------------------
 # Status check
 # ---------------------------------------------------------------------------
 if ($Status -or (-not $Enable -and -not $Disable)) {
-  $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+  $probe = Get-TaskProbe $TaskName
+  $task  = if ($probe -eq 'Found') { Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } else { $null }
   Write-Host ''
   Write-Host '=== AcrylicDNS Auto-Update Domains Status ===' -ForegroundColor Cyan
   if ($task) {
@@ -78,6 +95,9 @@ if ($Status -or (-not $Enable -and -not $Disable)) {
     Write-Host '  Performance: 0% CPU, 0 MB RAM idle, ~2 KB network check.' -ForegroundColor Green
     Write-Host ''
     Write-Host '  To disable : .\autoupdate.ps1 -Disable'
+  } elseif ($probe -eq 'Denied' -or $probe -eq 'Unknown') {
+    Write-Host "  Task '$TaskName' exists but cannot be read without administrator rights." -ForegroundColor Yellow
+    Write-Host '  Re-run in an elevated PowerShell: .\autoupdate.ps1 -Status'
   } else {
     Write-Host "  Task '$TaskName' is NOT registered." -ForegroundColor Yellow
     Write-Host '  To enable  : .\autoupdate.ps1 -Enable'
