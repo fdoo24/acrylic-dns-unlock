@@ -1,4 +1,4 @@
 # Local install artifacts / backups
 acrylic-backup.json
 *.log
-AcrylicDNS/
+AcrylicDNS/README-DNS.local.md
